@@ -1,0 +1,71 @@
+name: Build Jenixa AI Multi-Bot Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: "Deployed HTTPS app URL (needed for current server-backed API routes)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Build Android debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project source from uploaded ZIP
+        run: |
+          unzip -q Jenixa_AI_Multi_Bot_Trading_Android.zip -d .
+          test -f package.json
+          test -f capacitor.config.ts
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web application
+        run: pnpm build
+
+      - name: Prepare Capacitor Android project
+        env:
+          JENIXA_APP_URL: ${{ inputs.app_url }}
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jenixa-AI-Multi-Bot-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
